@@ -149,6 +149,49 @@ class ImageStudioHandler(SimpleHTTPRequestHandler):
             })
             return
 
+        if path == "/api/ollama/status":
+            query = urllib.parse.parse_qs(parsed.query)
+            host = query.get("host", ["http://127.0.0.1:11434"])[0].strip() or "http://127.0.0.1:11434"
+            host = host.rstrip("/")
+            try:
+                req = urllib.request.Request(f"{host}/api/tags", headers={"User-Agent": "Gita-LineArt-Studio/2.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    models = data.get("models", [])
+                    image_models = []
+                    text_models = []
+                    for m in models:
+                        name = m.get("name", "")
+                        name_lower = name.lower()
+                        caps = m.get("capabilities", []) or []
+                        # Image models typically contain flux, sd, diffusion, klein, or have image capability
+                        if "image" in caps or any(k in name_lower for k in ("flux", "sd", "diffusion", "klein", "image")):
+                            image_models.append(name)
+                        elif "embedding" in caps and not any(k in caps for k in ("completion", "chat")):
+                            # Skip pure embedding models from text generation lists
+                            pass
+                        else:
+                            text_models.append(name)
+
+                    self._send_json({
+                        "connected": True,
+                        "host": host,
+                        "models": [m.get("name") for m in models],
+                        "textModels": text_models,
+                        "imageModels": image_models,
+                        "details": models
+                    })
+            except Exception as e:
+                self._send_json({
+                    "connected": False,
+                    "host": host,
+                    "error": str(e),
+                    "models": [],
+                    "textModels": [],
+                    "imageModels": []
+                })
+            return
+
         # Serve static files as usual
         return super().do_GET()
 
@@ -165,6 +208,95 @@ class ImageStudioHandler(SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"error": f"Invalid JSON payload: {e}"}, status=400)
                 return
+
+        if path == "/api/ollama/generate":
+            host = data.get("host", "http://127.0.0.1:11434").rstrip("/")
+            model = data.get("model", "gemma4:e4b")
+            prompt = data.get("prompt", "")
+            system = data.get("system", "")
+            temperature = data.get("temperature", 0.7)
+
+            if not prompt:
+                self._send_json({"error": "Missing prompt"}, status=400)
+                return
+
+            payload = {
+                "model": model,
+                "prompt": prompt,
+                "stream": False,
+                "options": {
+                    "temperature": temperature
+                }
+            }
+            if system:
+                payload["system"] = system
+
+            try:
+                req = urllib.request.Request(
+                    f"{host}/api/generate",
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    self._send_json({
+                        "response": res_data.get("response", ""),
+                        "model": model,
+                        "done": res_data.get("done", True)
+                    })
+            except urllib.error.HTTPError as he:
+                err_body = he.read().decode("utf-8", errors="replace")
+                self._send_json({"error": f"Ollama HTTP {he.code}: {err_body}"}, status=he.code)
+            except Exception as e:
+                self._send_json({"error": f"Ollama text generation failed: {e}"}, status=502)
+            return
+
+        if path == "/api/ollama/image":
+            host = data.get("host", "http://127.0.0.1:11434").rstrip("/")
+            model = data.get("model", "x/flux2-klein:4b")
+            prompt = data.get("prompt", "")
+            size = data.get("size", "512x896")
+
+            if not prompt:
+                self._send_json({"error": "Missing prompt"}, status=400)
+                return
+
+            payload = {
+                "model": model,
+                "prompt": prompt,
+                "n": 1,
+                "size": size
+            }
+
+            try:
+                req = urllib.request.Request(
+                    f"{host}/v1/images/generations",
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                # Local diffusion models can take 30-180 seconds on macOS
+                with urllib.request.urlopen(req, timeout=240) as resp:
+                    res_data = json.loads(resp.read().decode("utf-8"))
+                    items = res_data.get("data", [])
+                    if items and "b64_json" in items[0]:
+                        b64 = items[0]["b64_json"]
+                        self._send_json({
+                            "dataUrl": f"data:image/png;base64,{b64}",
+                            "model": model
+                        })
+                    elif items and "url" in items[0]:
+                        self._send_json({
+                            "url": items[0]["url"],
+                            "model": model
+                        })
+                    else:
+                        self._send_json({"error": f"No image data in response: {res_data}"}, status=502)
+            except urllib.error.HTTPError as he:
+                err_body = he.read().decode("utf-8", errors="replace")
+                self._send_json({"error": f"Ollama image error ({he.code}): {err_body}"}, status=he.code)
+            except Exception as e:
+                self._send_json({"error": f"Ollama image generation failed: {e}"}, status=502)
+            return
 
         if path == "/api/proxy-image":
             url = data.get("url", "")

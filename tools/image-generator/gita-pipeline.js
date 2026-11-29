@@ -57,6 +57,11 @@ const state = {
   apiKey: localStorage.getItem('gita_gemini_api_key') || localStorage.getItem('img_gemini_key') || '',
   textModel: localStorage.getItem('gita_text_model') || 'gemini-3.1-flash-lite',
   imageModel: localStorage.getItem('gita_image_model') || 'gemini-3.1-flash-image',
+  ollamaHost: localStorage.getItem('gita_ollama_host') || 'http://127.0.0.1:11434',
+  ollamaConnected: false,
+  ollamaModels: [],
+  ollamaTextModels: [],
+  ollamaImageModels: [],
   allChapterCards: [],       // All cards in selected chapter (saved on disk + blank placeholders)
   activeFilter: 'all',       // 'all' | 'saved' | 'blank' | 'review'
   searchQuery: '',           // Filter search query
@@ -75,6 +80,13 @@ const STYLE_SUFFIX = ', crisp solid black ink outlines on pure stark white backg
 const elements = {
   serverBadge: document.getElementById('serverBadge'),
   serverStatusText: document.getElementById('serverStatusText'),
+  ollamaBadge: document.getElementById('ollamaBadge'),
+  ollamaStatusText: document.getElementById('ollamaStatusText'),
+  ollamaSettingsBadge: document.getElementById('ollamaSettingsBadge'),
+  ollamaHostInput: document.getElementById('ollamaHostInput'),
+  scanOllamaBtn: document.getElementById('scanOllamaBtn'),
+  ollamaTextOptGroup: document.getElementById('ollamaTextOptGroup'),
+  ollamaImageOptGroup: document.getElementById('ollamaImageOptGroup'),
   geminiKeyBadge: document.getElementById('geminiKeyBadge'),
   geminiKeyBadgeText: document.getElementById('geminiKeyBadgeText'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
@@ -232,11 +244,15 @@ async function testGeminiApiKey(key) {
 
 function openSettingsModal() {
   elements.geminiApiKeyInput.value = state.apiKey || '';
+  if (elements.ollamaHostInput) {
+    elements.ollamaHostInput.value = state.ollamaHost || 'http://127.0.0.1:11434';
+  }
   elements.textModelSelect.value = state.textModel || 'gemini-3.1-flash-lite';
   elements.imageModelSelect.value = state.imageModel || 'gemini-3.1-flash-image';
   elements.targetSubfolderInput.value = state.targetFolder || 'shrimad-bhagwad-gita-art';
   elements.keyValidationStatus.textContent = '';
   elements.settingsModal.classList.add('active');
+  checkOllamaStatus();
 }
 
 function closeSettingsModal() {
@@ -248,6 +264,11 @@ function saveSettingsFromModal() {
   state.apiKey = newKey;
   state.textModel = elements.textModelSelect.value;
   state.imageModel = elements.imageModelSelect.value;
+  if (elements.ollamaHostInput) {
+    const newHost = elements.ollamaHostInput.value.trim() || 'http://127.0.0.1:11434';
+    state.ollamaHost = newHost;
+    localStorage.setItem('gita_ollama_host', newHost);
+  }
   const newFolder = elements.targetSubfolderInput.value.trim() || 'shrimad-bhagwad-gita-art';
 
   localStorage.setItem('gita_gemini_api_key', newKey);
@@ -327,8 +348,135 @@ function populateFolderSelectOptions(folders) {
 }
 
 // ============================================================================
-// 3. SERVER & DISK STATUS CHECKING
+// 3. SERVER, OLLAMA & DISK STATUS CHECKING
 // ============================================================================
+
+async function checkOllamaStatus(customHost = null) {
+  const host = (customHost || state.ollamaHost || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+  state.ollamaHost = host;
+  localStorage.setItem('gita_ollama_host', host);
+
+  if (elements.ollamaSettingsBadge) {
+    elements.ollamaSettingsBadge.textContent = 'Scanning...';
+    elements.ollamaSettingsBadge.style.color = 'var(--text-muted)';
+  }
+
+  try {
+    // 1. Try server proxy endpoint first
+    let res = null;
+    try {
+      res = await fetch(`/api/ollama/status?host=${encodeURIComponent(host)}&_t=${Date.now()}`);
+    } catch (e) {
+      // Fallback to direct fetch if server.py is offline
+      res = await fetch(`${host}/api/tags`);
+    }
+
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data.connected !== false && Array.isArray(data.models)) {
+        state.ollamaConnected = true;
+        state.ollamaModels = data.models;
+        state.ollamaTextModels = data.textModels || [];
+        state.ollamaImageModels = data.imageModels || [];
+
+        // If direct fetch was used and text/image arrays are empty, classify manually
+        if (state.ollamaTextModels.length === 0 && state.ollamaImageModels.length === 0) {
+          data.models.forEach(m => {
+            const name = typeof m === 'string' ? m : (m.name || '');
+            const lower = name.toLowerCase();
+            if (lower.includes('flux') || lower.includes('sd') || lower.includes('klein') || lower.includes('diffusion')) {
+              state.ollamaImageModels.push(name);
+            } else if (!lower.includes('embed')) {
+              state.ollamaTextModels.push(name);
+            }
+          });
+        }
+
+        updateOllamaBadgeUI(true, state.ollamaModels.length);
+        populateOllamaModelDropdowns();
+        return true;
+      }
+    }
+  } catch (err) {
+    console.warn('Ollama check note:', err.message);
+  }
+
+  state.ollamaConnected = false;
+  state.ollamaModels = [];
+  state.ollamaTextModels = [];
+  state.ollamaImageModels = [];
+  updateOllamaBadgeUI(false);
+  populateOllamaModelDropdowns();
+  return false;
+}
+
+function updateOllamaBadgeUI(connected, modelCount = 0) {
+  if (elements.ollamaBadge && elements.ollamaStatusText) {
+    if (connected) {
+      elements.ollamaBadge.className = 'status-pill connected';
+      elements.ollamaStatusText.textContent = `Ollama: ${modelCount} ${modelCount === 1 ? 'Model' : 'Models'}`;
+      elements.ollamaBadge.title = `Ollama local models ready (${modelCount} available). Click to manage.`;
+    } else {
+      elements.ollamaBadge.className = 'status-pill disconnected';
+      elements.ollamaStatusText.textContent = 'Ollama Offline';
+      elements.ollamaBadge.title = 'Local Ollama is offline. Click to test connection or configure.';
+    }
+  }
+
+  if (elements.ollamaSettingsBadge) {
+    if (connected) {
+      elements.ollamaSettingsBadge.textContent = `● Connected (${modelCount} local models)`;
+      elements.ollamaSettingsBadge.style.color = '#38bdf8';
+    } else {
+      elements.ollamaSettingsBadge.textContent = '○ Offline / Not Found';
+      elements.ollamaSettingsBadge.style.color = 'var(--accent-red)';
+    }
+  }
+}
+
+function populateOllamaModelDropdowns() {
+  if (elements.ollamaTextOptGroup) {
+    elements.ollamaTextOptGroup.innerHTML = '';
+    if (state.ollamaTextModels.length > 0) {
+      state.ollamaTextModels.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = `ollama:${m}`;
+        opt.textContent = `🖥️ ${m} (Local Ollama Text)`;
+        elements.ollamaTextOptGroup.appendChild(opt);
+      });
+    } else {
+      const opt = document.createElement('option');
+      opt.disabled = true;
+      opt.textContent = state.ollamaConnected ? 'No text models found (e.g. ollama pull gemma4:e4b)' : 'Ollama Offline';
+      elements.ollamaTextOptGroup.appendChild(opt);
+    }
+  }
+
+  if (elements.ollamaImageOptGroup) {
+    elements.ollamaImageOptGroup.innerHTML = '';
+    if (state.ollamaImageModels.length > 0) {
+      state.ollamaImageModels.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = `ollama:${m}`;
+        opt.textContent = `🖥️ ${m} (Local Ollama FLUX/SD)`;
+        elements.ollamaImageOptGroup.appendChild(opt);
+      });
+    } else {
+      const opt = document.createElement('option');
+      opt.disabled = true;
+      opt.textContent = state.ollamaConnected ? 'No image models found (e.g. ollama pull x/flux2-klein:4b)' : 'Ollama Offline';
+      elements.ollamaImageOptGroup.appendChild(opt);
+    }
+  }
+
+  // Restore previous selection if it was an ollama model
+  if (state.textModel && state.textModel.startsWith('ollama:') && elements.textModelSelect) {
+    elements.textModelSelect.value = state.textModel;
+  }
+  if (state.imageModel && state.imageModel.startsWith('ollama:') && elements.imageModelSelect) {
+    elements.imageModelSelect.value = state.imageModel;
+  }
+}
 
 async function checkServerStatus() {
   try {
@@ -754,19 +902,7 @@ async function synthesizeLineArtPrompt(verseObj) {
   const v = verseObj.verse;
   const ch_v = `${ch}.${v}`;
 
-  // If Gemini API Key is available and auto-synthesize is enabled, use Gemini 3.1 Flash-Lite
-  if (state.apiKey && state.autoSynthesize) {
-    const candidateTextModels = [
-      state.textModel,
-      'gemini-3.1-flash-lite',
-      'gemini-3.1-flash-lite-preview',
-      'gemini-2.5-flash-lite',
-      'gemini-2.0-flash-lite',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash'
-    ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
-
-    const systemPrompt = `You are a visionary Vedic art director for a prestigious Bhagavad Gita art gallery rendered in DETAILED, CLEAN BLACK AND WHITE VECTOR LINE ART (coloring-book style).
+  const systemPrompt = `You are a visionary Vedic art director for a prestigious Bhagavad Gita art gallery rendered in DETAILED, CLEAN BLACK AND WHITE VECTOR LINE ART (coloring-book style).
 YOUR MISSION: Conceive a completely UNIQUE, DISTINCT visual composition specifically derived from the philosophical teaching, scene narration, or emotional exchange of THIS individual verse.
 
 CRITICAL VISUAL HIERARCHY, COMPOSITION & CHARACTER CONSTRAINTS:
@@ -791,12 +927,61 @@ CRITICAL VISUAL HIERARCHY, COMPOSITION & CHARACTER CONSTRAINTS:
 OUTPUT FORMAT:
 Output ONLY a 35 to 55 word precise visual scene description in English for the line artist. Strictly visuals only, no text/labels, no preamble, no quotes.`;
 
-    const cleanedMeaning = extractCleanMeaning(verseObj.english || '');
-    const userContent = `Bhagavad Gita Chapter ${ch}, Verse ${v}
+  const cleanedMeaning = extractCleanMeaning(verseObj.english || '');
+  const userContent = `Bhagavad Gita Chapter ${ch}, Verse ${v}
 Sanskrit: ${verseObj.sanskrit || ''}
 Philosophical Theme: ${cleanedMeaning || 'Spiritual dialogue between Lord Krishna and warrior Arjuna'}
 
 Craft the unique visual line art scene for this verse (STRICTLY PURE VISUALS ONLY — NO WORDS/TEXT/MEANINGS):`;
+
+  // 1. If Local Ollama model selected OR if Ollama is running and no Gemini key is set
+  const useOllama = state.textModel.startsWith('ollama:') || (!state.apiKey && state.ollamaConnected && state.ollamaTextModels.length > 0);
+  if (useOllama) {
+    const modelName = state.textModel.startsWith('ollama:')
+      ? state.textModel.replace('ollama:', '')
+      : (state.ollamaTextModels[0] || 'gemma4:e4b');
+
+    try {
+      const res = await fetch('/api/ollama/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          host: state.ollamaHost,
+          model: modelName,
+          system: systemPrompt,
+          prompt: userContent,
+          temperature: 0.75
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.response;
+        if (text && text.trim()) {
+          let cleanScene = text.trim()
+            .replace(/\n+/g, ' ')
+            .replace(/"/g, '')
+            .replace(/\b(word\s*meanings?|written\s*words?|inscribed\s*text|text\s*labels?|captions?|subtitles?)\b/gi, 'symbolic visual imagery')
+            .trim();
+          return `${STYLE_PREFIX}${cleanScene}${STYLE_SUFFIX}`;
+        }
+      }
+    } catch (err) {
+      console.warn(`Local Ollama text director (${modelName}) failed, trying fallback:`, err.message);
+    }
+  }
+
+  // 2. If Gemini API Key is available and auto-synthesize is enabled, use Gemini 3.1 Flash-Lite
+  if (state.apiKey && state.autoSynthesize) {
+    const candidateTextModels = [
+      state.textModel,
+      'gemini-3.1-flash-lite',
+      'gemini-3.1-flash-lite-preview',
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash-lite',
+      'gemini-2.0-flash',
+      'gemini-1.5-flash'
+    ].filter((m, idx, arr) => m && !m.startsWith('ollama:') && arr.indexOf(m) === idx);
 
     for (const model of candidateTextModels) {
       try {
@@ -1071,7 +1256,37 @@ async function generate916Image(prompt) {
   let primaryError = null;
 
   // 1. Try Selected Engine
-  if (state.imageModel === 'gemini-3.1-flash-image' || state.imageModel === 'gemini-2.0-flash') {
+  if (state.imageModel.startsWith('ollama:')) {
+    const modelName = state.imageModel.replace('ollama:', '');
+    try {
+      showToast(`Generating with local Ollama (${modelName})...`, 'info');
+      const res = await fetch('/api/ollama/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          host: state.ollamaHost,
+          model: modelName,
+          prompt: prompt,
+          size: '512x896'
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Ollama image generation error (${res.status})`);
+      }
+
+      const data = await res.json();
+      const rawUrl = data.dataUrl || data.url;
+      if (rawUrl) {
+        return await formatImageTo916(rawUrl);
+      }
+      throw new Error('No image returned from Ollama image model');
+    } catch (err) {
+      console.warn(`Ollama image engine (${modelName}) failed:`, err.message);
+      primaryError = err;
+    }
+  } else if (state.imageModel === 'gemini-3.1-flash-image' || state.imageModel === 'gemini-2.0-flash') {
     try {
       return await generateGeminiFlashImage(prompt);
     } catch (err) {
@@ -2268,6 +2483,20 @@ function initEventListeners() {
   // Settings Modal Triggers
   elements.openSettingsBtn.addEventListener('click', openSettingsModal);
   elements.geminiKeyBadge.addEventListener('click', openSettingsModal);
+  if (elements.ollamaBadge) {
+    elements.ollamaBadge.addEventListener('click', openSettingsModal);
+  }
+  if (elements.scanOllamaBtn) {
+    elements.scanOllamaBtn.addEventListener('click', async () => {
+      const host = elements.ollamaHostInput ? elements.ollamaHostInput.value.trim() : state.ollamaHost;
+      const ok = await checkOllamaStatus(host);
+      if (ok) {
+        showToast(`Connected to Ollama! Found ${state.ollamaModels.length} models.`, 'success');
+      } else {
+        showToast(`Could not connect to Ollama at ${host}. Make sure Ollama is running.`, 'error');
+      }
+    });
+  }
   elements.closeSettingsModalBtn.addEventListener('click', closeSettingsModal);
   elements.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
   elements.saveSettingsBtn.addEventListener('click', saveSettingsFromModal);
@@ -2629,8 +2858,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Load verses data
   await loadAllGitaVerses();
 
-  // Check server and local disk files
+  // Check server, Ollama and local disk files
   await checkServerStatus();
+  await checkOllamaStatus();
   await checkDiskImagesForCurrentChapter();
 
   // Load all chapter cards by default

@@ -26,6 +26,12 @@
         <span id="serverStatusText">Checking Local Server...</span>
       </div>
 
+      <!-- Ollama Status Badge -->
+      <div id="ollamaBadge" class="status-pill disconnected" role="button" title="Click to view Ollama local models & settings" style="cursor: pointer;">
+        <span class="dot">●</span>
+        <span id="ollamaStatusText">Ollama Offline</span>
+      </div>
+
       <!-- Gemini Key Badge -->
       <div id="geminiKeyBadge" class="status-pill key-missing" role="button" title="Click to configure Gemini API Key" style="cursor: pointer;">
         <span>🔮</span>
@@ -290,29 +296,56 @@
           </span>
         </div>
 
+        <!-- Ollama Local AI Engine Section -->
+        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; margin-bottom: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <label class="form-label" style="margin: 0; display: flex; align-items: center; gap: 8px;">
+              <span>🖥️ Local Ollama Engine</span>
+              <span id="ollamaSettingsBadge" style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.08); text-transform: none;">Checking...</span>
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="scanOllamaBtn" style="padding: 2px 8px; font-size: 11px;">🔄 Scan Local Models</button>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="ollamaHostInput" class="form-control" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434" />
+          </div>
+          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 6px;">
+            Zero-cost, 100% offline local inference on your Mac. Supports text art directors (e.g. <code>gemma4:e4b</code>) and local image models (e.g. <code>x/flux2-klein:4b</code>).
+          </span>
+        </div>
+
         <!-- Models -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div class="form-group">
             <label class="form-label">AI Text Art Director</label>
             <select id="textModelSelect" class="form-select">
-              <option value="gemini-3.1-flash-lite" selected>⚡ Gemini 3.1 Flash-Lite (Fast, Low Cost & Creative Director)</option>
-              <option value="gemini-2.0-flash">🔮 Gemini 2.0 Flash</option>
-              <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
-              <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep Vedic Analysis)</option>
+              <optgroup label="✨ Cloud Models">
+                <option value="gemini-3.1-flash-lite" selected>⚡ Gemini 3.1 Flash-Lite (Fast, Low Cost & Creative Director)</option>
+                <option value="gemini-2.0-flash">🔮 Gemini 2.0 Flash</option>
+                <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+                <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep Vedic Analysis)</option>
+              </optgroup>
+              <optgroup label="🖥️ Local Ollama Models" id="ollamaTextOptGroup">
+                <!-- Dynamically populated from Ollama -->
+              </optgroup>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label">Image Generation Engine</label>
             <select id="imageModelSelect" class="form-select">
-              <option value="gemini-3.1-flash-image" selected>🖼️ Gemini 3.1 Flash-Image (Nano Banana 2 • 9:16 Native)</option>
-              <option value="gemini-2.0-flash">🔮 Gemini 2.0 Flash</option>
-              <option value="puter">🚀 Puter.js AI (100% Free • No Key • Zero Cost)</option>
-              <option value="pollinations">🌸 Pollinations AI (100% Free • Direct 9:16)</option>
-              <option value="imagen-3.0-generate-002">🎨 Google Imagen 3 (Vertex Tier Only)</option>
+              <optgroup label="✨ Cloud & Free Online Models">
+                <option value="gemini-3.1-flash-image" selected>🖼️ Gemini 3.1 Flash-Image (Nano Banana 2 • 9:16 Native)</option>
+                <option value="gemini-2.0-flash">🔮 Gemini 2.0 Flash</option>
+                <option value="puter">🚀 Puter.js AI (100% Free • No Key • Zero Cost)</option>
+                <option value="pollinations">🌸 Pollinations AI (100% Free • Direct 9:16)</option>
+                <option value="imagen-3.0-generate-002">🎨 Google Imagen 3 (Vertex Tier Only)</option>
+              </optgroup>
+              <optgroup label="🖥️ Local Ollama Models" id="ollamaImageOptGroup">
+                <!-- Dynamically populated from Ollama -->
+              </optgroup>
             </select>
             <span style="font-size: 11px; color: var(--accent-gold); display: block; margin-top: 4px;">
-              ⚡ Uses Gemini 3.1 Flash models with automatic fallback to Puter AI if image access is unavailable on your key.
+              ⚡ Seamlessly switches between local Ollama models (FLUX/SD) and cloud providers.
             </span>
           </div>
         </div>

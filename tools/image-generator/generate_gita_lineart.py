@@ -313,10 +313,11 @@ def synthesize_lineart_prompt_ai(
     shloka: dict,
     gemini_api_key: str = None,
     openai_api_key: str = None,
-    text_model: str = "gemini-3.1-flash-lite"
+    text_model: str = "gemini-3.1-flash-lite",
+    ollama_host: str = "http://127.0.0.1:11434"
 ) -> str:
     """
-    Uses Gemini (or OpenAI) to analyze the shloka and craft a visual scene description.
+    Uses Ollama, Gemini (or OpenAI) to analyze the shloka and craft a visual scene description.
     Enforces visual hierarchy: teaching/metaphor as hero (70-80%), Krishna & Arjuna weaved in inset,
     full view only for emotional exchange, and battlefield panorama for Sanjaya narration.
     Strictly forbids text, words, word meanings, labels, and typography in the artwork.
@@ -366,7 +367,34 @@ def synthesize_lineart_prompt_ai(
         "Craft the unique visual line art scene for this verse (STRICTLY PURE VISUALS ONLY — NO WORDS/TEXT/MEANINGS):"
     )
 
-    # 1. Try Gemini Text API (gemini-3.1-flash-lite with candidate fallback)
+    # 1. Try Local Ollama Text Model (if explicitly selected or if offline without API keys)
+    if text_model.startswith("ollama:") or text_model in ("gemma4:e4b", "llama3", "mistral", "qwen") or (not gemini_api_key and not openai_api_key):
+        ollama_model = text_model.replace("ollama:", "") if text_model.startswith("ollama:") else (text_model if text_model in ("gemma4:e4b", "llama3") else "gemma4:e4b")
+        try:
+            url = f"{ollama_host.rstrip('/')}/api/generate"
+            payload = {
+                "model": ollama_model,
+                "system": system_instruction,
+                "prompt": user_content,
+                "stream": False,
+                "options": {"temperature": 0.75}
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                res_data = json.loads(resp.read().decode("utf-8"))
+                text = res_data.get("response", "").strip()
+                if text:
+                    scene = text.replace("\n", " ").replace('"', '')
+                    scene = re.sub(r"\b(word\s*meanings?|written\s*words?|inscribed\s*text|text\s*labels?|captions?|subtitles?)\b", "symbolic visual imagery", scene, flags=re.IGNORECASE)
+                    return f"{STYLE_PREFIX}{scene}{STYLE_SUFFIX}"
+        except Exception:
+            pass
+
+    # 2. Try Gemini Text API (gemini-3.1-flash-lite with candidate fallback)
     if gemini_api_key:
         candidate_models = [
             text_model,
@@ -572,6 +600,37 @@ def generate_image_openai_dalle3(prompt: str, openai_api_key: str) -> bytes:
         return base64.b64decode(b64_img)
 
 
+def generate_image_ollama(
+    prompt: str,
+    ollama_host: str = "http://127.0.0.1:11434",
+    image_model: str = "x/flux2-klein:4b"
+) -> bytes:
+    """Generate 9:16 image using local Ollama model (e.g. x/flux2-klein:4b)."""
+    clean_model = image_model.replace("ollama:", "")
+    url = f"{ollama_host.rstrip('/')}/v1/images/generations"
+    payload = {
+        "model": clean_model,
+        "prompt": prompt,
+        "n": 1,
+        "size": "512x896"
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=240) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        items = data.get("data", [])
+        if items and "b64_json" in items[0]:
+            return base64.b64decode(items[0]["b64_json"])
+        elif items and "url" in items[0]:
+            img_url = items[0]["url"]
+            with urllib.request.urlopen(img_url, timeout=30) as img_resp:
+                return img_resp.read()
+        raise ValueError(f"No image returned from Ollama: {data}")
+
+
 # ==============================================================================
 # 4. MAIN BATCH GENERATOR PIPELINE
 # ==============================================================================
@@ -597,13 +656,14 @@ def process_verse(chapter: int, verse: int, args, gemini_key: str, openai_key: s
     if shloka.get("english"):
         print(f"  📜 English: {shloka['english'][:100]}...")
 
-    # 2. Synthesize Line Art Prompt (using AI text model if key provided)
+    # 2. Synthesize Line Art Prompt (using AI text model if key provided or via Ollama)
     print("  🎨 Synthesizing 9:16 minimalist line-art prompt...")
     prompt = synthesize_lineart_prompt_ai(
         shloka,
         gemini_api_key=gemini_key,
         openai_api_key=openai_key,
-        text_model=args.text_model
+        text_model=args.text_model,
+        ollama_host=getattr(args, "ollama_host", "http://127.0.0.1:11434")
     )
     print(f"  ✍️ Prompt: {prompt[:140]}...")
 
@@ -615,7 +675,14 @@ def process_verse(chapter: int, verse: int, args, gemini_key: str, openai_key: s
     img_bytes = None
     provider = args.provider.lower()
 
-    if provider == "gemini":
+    if provider == "ollama":
+        print(f"  🖥️ Generating 9:16 image via Local Ollama ({args.image_model})...")
+        img_bytes = generate_image_ollama(
+            prompt,
+            ollama_host=getattr(args, "ollama_host", "http://127.0.0.1:11434"),
+            image_model=args.image_model
+        )
+    elif provider == "gemini":
         if not gemini_key:
             raise ValueError("GEMINI_API_KEY is required for provider 'gemini'. Set env var or pass --gemini-key")
         print(f"  🔮 Generating 9:16 image via Gemini ({args.image_model} / candidate fallbacks)...")
@@ -694,9 +761,10 @@ def main():
     )
     parser.add_argument("--chapter", "-c", type=str, default="2", help="Chapter number (1-18) or 'all'")
     parser.add_argument("--verse", "-v", type=str, default="47", help="Verse number, range e.g. '1-10', or 'all'")
-    parser.add_argument("--provider", "-p", type=str, default="gemini", choices=["gemini", "pollinations", "openai"], help="Image engine")
-    parser.add_argument("--text-model", type=str, default="gemini-3.1-flash-lite", help="Gemini text model for prompt direction")
-    parser.add_argument("--image-model", type=str, default="gemini-3.1-flash-image", help="Gemini multimodal image model (9:16)")
+    parser.add_argument("--provider", "-p", type=str, default="gemini", choices=["gemini", "pollinations", "openai", "ollama"], help="Image engine")
+    parser.add_argument("--text-model", type=str, default="gemini-3.1-flash-lite", help="Text model for prompt direction (or 'gemma4:e4b' / 'ollama:<name>')")
+    parser.add_argument("--image-model", type=str, default="gemini-3.1-flash-image", help="Image model (Gemini model or 'x/flux2-klein:4b' for Ollama)")
+    parser.add_argument("--ollama-host", type=str, default="http://127.0.0.1:11434", help="Local Ollama server URL")
     parser.add_argument("--gemini-key", type=str, default=os.environ.get("GEMINI_API_KEY", ""), help="Gemini API Key")
     parser.add_argument("--openai-key", type=str, default=os.environ.get("OPENAI_API_KEY", ""), help="OpenAI API Key")
     parser.add_argument("--output-dir", "-o", type=str, default=str(DEFAULT_OUTPUT_DIR), help="Output folder")
