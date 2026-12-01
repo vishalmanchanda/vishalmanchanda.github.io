@@ -403,6 +403,31 @@ body {
   flex-wrap: wrap;
 }
 
+/* Parts Filter Bar */
+.parts-filter-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.parts-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.parts-pills-container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 /* Progress Bar */
 .batch-progress-container {
   width: 100%;
@@ -858,13 +883,20 @@ body {
 }
 
 .meaning-box {
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 3px solid var(--accent-blue);
+  padding: 8px 12px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 12.5px;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   line-height: 1.5;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .meaning-box strong {
-  color: var(--text-primary);
+  color: var(--accent-blue);
+  margin-right: 4px;
 }
 
 .prompt-accordion {
@@ -938,6 +970,22 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+}
+
+.card-insert-bar {
+  padding: 8px 18px;
+  background: rgba(15, 23, 42, 0.45);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 6px;
 }
 
 /* Modal */

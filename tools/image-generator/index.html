@@ -84,8 +84,8 @@
             <div class="folder-picker-left">
               <span class="folder-picker-icon">📁</span>
               <div class="folder-picker-text">
-                <span class="folder-picker-title" id="selectedFolderNameDisplay">katha-upanishad</span>
-                <span class="folder-picker-sub" id="targetPathDisplay">assets/content/images/katha-upanishad/</span>
+                <span class="folder-picker-title" id="selectedFolderNameDisplay">shrimad-bhagwad-gita</span>
+                <span class="folder-picker-sub" id="targetPathDisplay">assets/content/images/shrimad-bhagwad-gita/</span>
               </div>
             </div>
             <div class="folder-picker-right">
@@ -98,7 +98,7 @@
 
           <!-- Manual input (collapsible, toggled via 'Edit Path') -->
           <div id="manualFolderInputGroup" style="display: none; margin-top: 8px; gap: 8px; align-items: center;">
-            <input type="text" id="targetFolderInput" class="form-control" placeholder="e.g. aitareya-upanishad" value="katha-upanishad" style="flex: 1;">
+            <input type="text" id="targetFolderInput" class="form-control" placeholder="e.g. aitareya-upanishad" value="shrimad-bhagwad-gita" style="flex: 1;">
             <button type="button" class="btn btn-primary btn-sm" id="applyManualFolderBtn">Apply</button>
           </div>
 
@@ -232,6 +232,12 @@
           <button class="btn btn-secondary btn-sm filter-btn" data-filter="generated">🎨 In Memory</button>
           <button class="btn btn-secondary btn-sm filter-btn" data-filter="pending">⏳ Pending</button>
         </div>
+      </div>
+
+      <!-- Parts Filter Bar -->
+      <div class="parts-filter-bar" id="partsFilterBar" style="display: none;">
+        <span class="parts-filter-label">📚 Parts:</span>
+        <div class="parts-pills-container" id="partsFilterPills"></div>
       </div>
 
       <!-- Batch Progress Bar -->

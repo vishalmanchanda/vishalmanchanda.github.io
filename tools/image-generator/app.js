@@ -17,7 +17,7 @@ const KNOWN_REPOSITORY_FOLDERS = [
 // App State
 const state = {
   jsonData: null,
-  targetFolder: 'katha-upanishad',
+  targetFolder: 'shrimad-bhagwad-gita',
   sections: [],
   serverConnected: false,
   existingFolders: [...KNOWN_REPOSITORY_FOLDERS],
@@ -38,7 +38,8 @@ const state = {
   compressionQuality: parseFloat(localStorage.getItem('img_compression_quality') || '0.88'),
   activeVerseId: null,
   isBatchGenerating: false,
-  filterStatus: 'all'
+  filterStatus: 'all',
+  filterPart: 'all'
 };
 
 // Preset Art Styles
@@ -107,6 +108,8 @@ const elements = {
   versesGrid: document.getElementById('versesGrid'),
   emptyState: document.getElementById('emptyState'),
   filterButtons: document.querySelectorAll('.filter-btn'),
+  partsFilterBar: document.getElementById('partsFilterBar'),
+  partsFilterPills: document.getElementById('partsFilterPills'),
   pasteModal: document.getElementById('pasteModal'),
   pasteModalClose: document.getElementById('pasteModalClose'),
   pasteJsonTextarea: document.getElementById('pasteJsonTextarea'),
@@ -344,6 +347,151 @@ function getNextTitle(existingTitles) {
   return last.replace(/(\d+)(?!.*\d)/, (m) => parseInt(m, 10) + 1);
 }
 
+// Gita chapter themes for rich visual prompt direction
+const GITA_CHAPTER_THEMES = {
+  1: 'Kurukshetra battlefield, arrayed armies, Arjuna’s sorrow and dilemma',
+  2: 'Sankhya Yoga, the eternal immortal Soul (Atman), steady wisdom and equanimity',
+  3: 'Karma Yoga, selfless righteous action without attachment',
+  4: 'Jnana Karma Sannyasa, divine transcendental wisdom and sacred sacrifice',
+  5: 'Karma Sannyasa, inner renunciation and peace in action',
+  6: 'Dhyana Yoga, serene meditation, self-mastery, steady lamp flame',
+  7: 'Jnana Vijnana, Divine presence pervading earth, water, fire, air, and cosmos',
+  8: 'Akshara Brahma, remembrance of the Supreme at the cosmic transition',
+  9: 'Raja Vidya, sovereign spiritual secret, pure devotion and cosmic creation',
+  10: 'Vibhuti Yoga, divine splendors and manifestations across nature',
+  11: 'Vishwaroopa Darshana, Lord Krishna’s radiant cosmic universal form',
+  12: 'Bhakti Yoga, loving devotion, compassion, and surrender',
+  13: 'Kshetra Kshetrajna, the field of body and the silent inner Knower',
+  14: 'Gunatraya Vibhaga, rising beyond Sattva, Rajas, and Tamas into pure light',
+  15: 'Purushottama Yoga, the cosmic inverted Ashvattha tree and Supreme Spirit',
+  16: 'Daivasura Sampad, divine virtues of fearlessness, truth, and clarity',
+  17: 'Shraddhatraya Vibhaga, the three forms of faith, austerity, and charity',
+  18: 'Moksha Sannyasa, ultimate wisdom, duty, and surrender to the Divine'
+};
+
+let gitaVersesCache = null;
+let gitaVersesLoadPromise = null;
+
+function isGitaFolder(folderName) {
+  return /gita/i.test(folderName || '');
+}
+
+async function loadGitaVersesMap() {
+  if (gitaVersesCache) return gitaVersesCache;
+  if (!gitaVersesLoadPromise) {
+    gitaVersesLoadPromise = fetch('gita_verses.json')
+      .then(res => (res.ok ? res.json() : []))
+      .then(list => {
+        const map = new Map();
+        if (Array.isArray(list)) {
+          list.forEach(v => {
+            if (v.chapter_number && v.verse_number) {
+              map.set(`${v.chapter_number}.${v.verse_number}`, v);
+            }
+          });
+        }
+        gitaVersesCache = map;
+        return map;
+      })
+      .catch(err => {
+        console.warn('Could not load gita_verses.json:', err);
+        gitaVersesCache = new Map();
+        return gitaVersesCache;
+      });
+  }
+  return gitaVersesLoadPromise;
+}
+
+function extractGitaEnglishPhrases(wordMeanings) {
+  if (!wordMeanings) return [];
+  return String(wordMeanings)
+    .replace(/\n+/g, ' ')
+    .split(';')
+    .map(part => {
+      const idx = part.indexOf('—');
+      return (idx !== -1 ? part.slice(idx + 1) : part).trim();
+    })
+    .filter(Boolean);
+}
+
+function buildShortGitaMeaning(verse, title) {
+  if (String(title || '').toLowerCase() === 'cover') {
+    return 'Bhagavad Gita — Sacred Song of the Divine';
+  }
+  if (!verse) return '';
+  if (verse.translation && verse.translation.trim()) {
+    return verse.translation.trim();
+  }
+  if (!verse.word_meanings) return '';
+
+  const fillerSet = new Set([
+    'and', 'but', 'also', 'certainly', 'indeed', 'verily', 'surely',
+    'then', 'now', 'here', 'there', 'thus', 'so', 'even', 'only',
+    'of', 'in', 'to', 'by', 'for', 'from', 'with', 'on', 'at', 'as',
+    'this', 'that', 'these', 'those', 'he', 'she', 'it', 'they', 'we'
+  ]);
+
+  const rawPhrases = extractGitaEnglishPhrases(verse.word_meanings);
+  let speakerPrefix = '';
+  const contentPhrases = [];
+
+  rawPhrases.forEach((phrase, idx) => {
+    const clean = phrase.replace(/\s+/g, ' ').replace(/[,;.\s]+$/, '').trim();
+    if (!clean) return;
+    if (idx === 0 && /\bsaid\b/i.test(clean)) {
+      speakerPrefix = `${clean}: `;
+      return;
+    }
+    if (!fillerSet.has(clean.toLowerCase())) {
+      contentPhrases.push(clean);
+    }
+  });
+
+  const body = (contentPhrases.length > 0 ? contentPhrases : rawPhrases)
+    .join(', ')
+    .replace(/\s+/g, ' ')
+    .replace(/[,;.\s]+$/, '');
+
+  return `${speakerPrefix}${body}`.trim();
+}
+
+function buildGitaVisualScene(title, verse) {
+  if (String(title || '').toLowerCase() === 'cover') {
+    return 'Majestic golden chariot on the sacred battlefield of Kurukshetra at dawn. Lord Krishna as divine charioteer imparting timeless spiritual wisdom to warrior Arjuna, glowing celestial aura, sacred conch shells and fluttering banner.';
+  }
+  const chMatch = String(title || '').match(/^(\d+)/);
+  const ch = chMatch ? parseInt(chMatch[1], 10) : (verse?.chapter_number || 1);
+  const chapterTheme = GITA_CHAPTER_THEMES[ch] || 'Bhagavad Gita sacred spiritual dialogue between Lord Krishna and Arjuna';
+
+  const translationText = verse?.translation ? verse.translation.trim() : '';
+  const phrases = verse ? extractGitaEnglishPhrases(verse.word_meanings) : [];
+  const fullMeaning = translationText || phrases.join(', ');
+  const lower = fullMeaning.toLowerCase();
+
+  let motif = 'Lord Krishna imparting spiritual wisdom to Arjuna on the ornate chariot at Kurukshetra, radiant divine aura';
+  if (lower.includes('conch') || lower.includes('army') || lower.includes('battle') || lower.includes('kurukshetra')) {
+    motif = 'Vast Kurukshetra battlefield at dawn with arrayed warriors, banners, and sacred conch shells sounding across the horizon';
+  } else if (lower.includes('grief') || lower.includes('sorrow') || lower.includes('tears') || lower.includes('bow') || lower.includes('trembl')) {
+    motif = 'Warrior Arjuna in deep contemplation lowering his bow on the chariot while Lord Krishna stands beside him in serene divine compassion';
+  } else if (lower.includes('soul') || lower.includes('eternal') || lower.includes('imperishable') || lower.includes('weapon') || lower.includes('fire')) {
+    motif = 'Luminous eternal Soul (Atman) glowing untouched by weapons, fire, water, or wind, framed by celestial light rays and cosmic stillness';
+  } else if (lower.includes('meditat') || lower.includes('mind') || lower.includes('lamp') || lower.includes('yogi') || lower.includes('peace')) {
+    motif = 'Serene yogi seated in deep meditation like an unwavering golden lamp flame in a windless place, surrounded by tranquil lotus aura';
+  } else if (lower.includes('universal') || lower.includes('cosmic') || lower.includes('thousand') || lower.includes('radiance') || lower.includes('suns')) {
+    motif = 'The awe-inspiring Vishwaroopa Cosmic Form of Lord Krishna blazing with the radiance of a thousand suns, galaxies, and celestial beings';
+  } else if (lower.includes('devot') || lower.includes('surrender') || lower.includes('love') || lower.includes('offer') || lower.includes('flower')) {
+    motif = 'Pure devotion symbolized by a glowing lotus offering at the radiant lotus feet of Lord Krishna, gentle celestial light';
+  } else if (lower.includes('tree') || lower.includes('root') || lower.includes('branch')) {
+    motif = 'The sacred cosmic Ashvattha tree with roots above in divine light and branches extending downward through the universe';
+  } else if (lower.includes('action') || lower.includes('duty') || lower.includes('karma') || lower.includes('work')) {
+    motif = 'Balanced selfless action represented by a serene figure acting with detachment, lotus untouched by water, golden dawn light';
+  }
+
+  const essenceWords = fullMeaning.split(/\s+/).filter(Boolean).slice(0, 18).join(' ');
+  const essenceClause = essenceWords ? ` Depicting verse ${title}: ${essenceWords}.` : ` Depicting Gita verse ${title}.`;
+  return `${motif}. Theme: ${chapterTheme}.${essenceClause}`;
+}
+
 // Fetch images from subfolder and dynamically construct simple JSON
 async function loadSubfolderImages(folderName, forceRefresh = false) {
   if (!folderName) return;
@@ -366,84 +514,136 @@ async function loadSubfolderImages(folderName, forceRefresh = false) {
 
     const data = await res.json();
     const imageList = data.images || [];
+    const gitaMode = isGitaFolder(safeFolder);
+    const gitaMap = gitaMode ? await loadGitaVersesMap() : null;
 
-    // Dynamically create simple JSON with just id, title, and filename
-    const dynamicSections = imageList.map((img, idx) => {
+      const buildSectionFromEntry = (idx, title, filename, img, gitaVerse) => {
+        const imgPath = img ? `/assets/content/images/${safeFolder}/${img.filename}?t=${img.modified || Date.now()}` : null;
+        const isCommitted = img ? (img.isCommitted !== false) : false;
+        const status = img ? (isCommitted ? 'saved' : 'uncommitted') : 'pending';
+        const shortMeaning = gitaMode ? buildShortGitaMeaning(gitaVerse, title) : '';
+        const secObj = {
+          id: String(idx + 1),
+          title: title,
+          filename: filename,
+          imageUrl: imgPath,
+          rawImageUrl: imgPath,
+          fileSize: img?.size || null,
+          isCommitted: img ? isCommitted : false,
+          gitStatus: img ? (img.gitStatus || (isCommitted ? 'committed' : 'uncommitted')) : null,
+          gitCode: img?.gitCode || '',
+          status: status,
+          meaning: shortMeaning,
+          isGita: gitaMode,
+          gitaVerse: gitaVerse || null,
+          prompt: '',
+          isDynamic: true,
+          aspectRatio: 1.0,
+          isCropped: false
+        };
+        if (gitaMode) {
+          secObj.prompt = synthesizePrompt(secObj, '', safeFolder, state.selectedStyle);
+        }
+        return secObj;
+  };
+
+  let dynamicSections = [];
+  if (gitaMode && gitaMap && gitaMap.size > 0) {
+    const diskByFilename = new Map();
+    imageList.forEach(img => diskByFilename.set(img.filename.toLowerCase(), img));
+    const consumedFilenames = new Set();
+    let seqIdx = 0;
+
+    // Include Cover first if present on disk
+    const coverImg = diskByFilename.get('cover.jpg') || diskByFilename.get('cover.png') || diskByFilename.get('cover.webp');
+    if (coverImg) {
+      consumedFilenames.add(coverImg.filename.toLowerCase());
+      dynamicSections.push(buildSectionFromEntry(seqIdx++, 'Cover', coverImg.filename, coverImg, null));
+    }
+
+    // Include all 701 Bhagavad Gita verses (with or without images on disk)
+    gitaMap.forEach((gitaVerse, verseTitle) => {
+      const expectedFilename = titleToFilename(verseTitle);
+      const diskImg = diskByFilename.get(expectedFilename.toLowerCase()) || null;
+      if (diskImg) consumedFilenames.add(diskImg.filename.toLowerCase());
+      dynamicSections.push(buildSectionFromEntry(seqIdx++, verseTitle, diskImg ? diskImg.filename : expectedFilename, diskImg, gitaVerse));
+    });
+
+    // Append any extra custom images on disk not matched above
+    imageList.forEach(img => {
+      if (!consumedFilenames.has(img.filename.toLowerCase())) {
+        const title = filenameToTitle(img.filename);
+        dynamicSections.push(buildSectionFromEntry(seqIdx++, title, img.filename, img, null));
+      }
+    });
+  } else {
+    dynamicSections = imageList.map((img, idx) => {
       const title = filenameToTitle(img.filename);
-      const imgPath = `/assets/content/images/${safeFolder}/${img.filename}?t=${img.modified || Date.now()}`;
-      const isCommitted = img.isCommitted !== false;
-      return {
-        id: String(idx + 1),
-        title: title,
-        filename: img.filename,
-        imageUrl: imgPath,
-        rawImageUrl: imgPath,
-        fileSize: img.size || null,
-        isCommitted: isCommitted,
-        gitStatus: img.gitStatus || (isCommitted ? 'committed' : 'uncommitted'),
-        gitCode: img.gitCode || '',
-        status: isCommitted ? 'saved' : 'uncommitted',
-        prompt: '',
-        isDynamic: true,
-        aspectRatio: 1.0,
-        isCropped: false
-      };
+      return buildSectionFromEntry(idx, title, img.filename, img, null);
     });
-
-    // Probe loaded images for natural dimensions & aspect ratios
-    dynamicSections.forEach(sec => {
-      const probe = new Image();
-      probe.onload = () => {
-        sec.imageWidth = probe.naturalWidth;
-        sec.imageHeight = probe.naturalHeight;
-        sec.aspectRatio = probe.naturalWidth / probe.naturalHeight;
-        renderCards();
-      };
-      probe.src = sec.imageUrl;
-    });
-
-    const uncommittedCount = data.uncommittedCount || 0;
-    const committedCount = data.committedCount || (imageList.length - uncommittedCount);
-    state.uncommittedCount = uncommittedCount;
-    state.committedCount = committedCount;
-
-    // Keep folder details in sync
-    const matchedFolder = (state.foldersDetails || []).find(f => f.name.toLowerCase() === safeFolder.toLowerCase());
-    if (matchedFolder) {
-      matchedFolder.imageCount = imageList.length;
-      matchedFolder.uncommittedCount = uncommittedCount;
-      matchedFolder.sampleImages = imageList.map(img => img.filename).slice(0, 4);
-    }
-    updateFolderPickerUI();
-
-    const uncommittedDesc = uncommittedCount > 0 
-      ? ` • ⚡ ${uncommittedCount} uncommitted on disk` 
-      : ' • 💾 all clean in git';
-
-    const simpleJson = {
-      id: 1,
-      title: safeFolder.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-      description: `Local Repo Folder: assets/content/images/${safeFolder}/ (${imageList.length} images${uncommittedDesc})`,
-      contentId: safeFolder,
-      sectionCount: dynamicSections.length,
-      sections: dynamicSections,
-      isSimpleDynamic: true
-    };
-
-    state.jsonData = simpleJson;
-    state.sections = dynamicSections;
-    renderUI();
-    updateStats();
-
-    if (uncommittedCount > 0) {
-      showToast(`📂 Showing ${imageList.length} local images from "${safeFolder}" (${uncommittedCount} uncommitted on disk)`, 'info');
-    } else {
-      showToast(`📂 Showing ${imageList.length} local images from "${safeFolder}" (all clean in git)`, 'success');
-    }
-  } catch (err) {
-    console.warn('Failed to load subfolder images:', err);
-    showToast('Failed to load local repo images: ' + err.message, 'error');
   }
+
+  // Probe loaded images for natural dimensions & aspect ratios (debounced re-render)
+  let probeRenderTimer = null;
+  const scheduleProbeRender = () => {
+    if (probeRenderTimer) clearTimeout(probeRenderTimer);
+    probeRenderTimer = setTimeout(() => { renderCards(); }, 120);
+  };
+  dynamicSections.forEach(sec => {
+    if (!sec.imageUrl) return;
+    const probe = new Image();
+    probe.onload = () => {
+      sec.imageWidth = probe.naturalWidth;
+      sec.imageHeight = probe.naturalHeight;
+      sec.aspectRatio = probe.naturalWidth / probe.naturalHeight;
+      scheduleProbeRender();
+    };
+    probe.src = sec.imageUrl;
+  });
+
+  const uncommittedCount = data.uncommittedCount || 0;
+  const committedCount = data.committedCount || (imageList.length - uncommittedCount);
+  state.uncommittedCount = uncommittedCount;
+  state.committedCount = committedCount;
+
+  // Keep folder details in sync
+  const matchedFolder = (state.foldersDetails || []).find(f => f.name.toLowerCase() === safeFolder.toLowerCase());
+  if (matchedFolder) {
+    matchedFolder.imageCount = imageList.length;
+    matchedFolder.uncommittedCount = uncommittedCount;
+    matchedFolder.sampleImages = imageList.map(img => img.filename).slice(0, 4);
+  }
+  updateFolderPickerUI();
+
+  const uncommittedDesc = uncommittedCount > 0
+    ? ` • ⚡ ${uncommittedCount} uncommitted on disk`
+    : ' • 💾 all clean in git';
+
+  const simpleJson = {
+    id: 1,
+    title: safeFolder.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+    description: `Local Repo Folder: assets/content/images/${safeFolder}/ (${imageList.length} images${uncommittedDesc})`,
+    contentId: safeFolder,
+    sectionCount: dynamicSections.length,
+    sections: dynamicSections,
+    isSimpleDynamic: true
+  };
+
+  state.jsonData = simpleJson;
+  state.sections = dynamicSections;
+  state.filterPart = 'all';
+  renderUI();
+  updateStats();
+
+  if (uncommittedCount > 0) {
+    showToast(`📂 Showing ${imageList.length} local images from "${safeFolder}" (${uncommittedCount} uncommitted on disk)`, 'info');
+  } else {
+    showToast(`📂 Showing ${imageList.length} local images from "${safeFolder}" (all clean in git)`, 'success');
+  }
+} catch (err) {
+  console.warn('Failed to load subfolder images:', err);
+  showToast('Failed to load local repo images: ' + err.message, 'error');
+}
 }
 
 // Handle folder change from input or dropdown
@@ -452,12 +652,11 @@ async function handleTargetFolderChange(folderName) {
   await loadSubfolderImages(folderName);
 }
 
-// Add a new verse card
-window.addNewVerseCard = function() {
+// Ensure state.targetFolder and state.jsonData exist before creating cards
+function ensureJsonDataInitialized() {
   if (!state.targetFolder) {
     state.targetFolder = elements.targetFolderInput.value.trim() || 'scripture-images';
   }
-
   if (!state.jsonData) {
     state.jsonData = {
       id: 1,
@@ -469,24 +668,86 @@ window.addNewVerseCard = function() {
       isSimpleDynamic: true
     };
   }
+}
 
-  const existingTitles = state.sections.map(s => s.title);
-  const nextTitle = getNextTitle(existingTitles);
-  const nextFilename = titleToFilename(nextTitle);
-
-  const newSection = {
-    id: String(Date.now()),
-    title: nextTitle,
-    filename: nextFilename,
+// Create a new verse section object with synthesized prompt
+function createNewVerseSection(title) {
+  const filename = titleToFilename(title);
+  const gitaMode = isGitaFolder(state.targetFolder);
+  const gitaVerse = (gitaMode && gitaVersesCache) ? gitaVersesCache.get(title) : null;
+  const shortMeaning = gitaMode ? buildShortGitaMeaning(gitaVerse, title) : '';
+  const sec = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: title,
+    filename: filename,
     imageUrl: null,
     fileSize: null,
     status: 'pending',
-    prompt: synthesizePrompt({ title: nextTitle }, state.jsonData.description || '', state.jsonData.title || '', state.selectedStyle)
+    meaning: shortMeaning,
+    isGita: gitaMode,
+    gitaVerse: gitaVerse || null,
+    prompt: ''
   };
+  sec.prompt = synthesizePrompt(sec, state.jsonData?.description || '', state.jsonData?.title || '', state.selectedStyle);
+  return sec;
+}
 
-  state.sections.push(newSection);
+// Compute a unique suggested title when inserting before/after an existing card
+function getRelativeTitle(targetIndex, position, existingTitles) {
+  const existingSet = new Set(existingTitles.map(t => String(t || '').trim().toLowerCase()));
+  const refTitle = String(state.sections[targetIndex]?.title || '1.1').trim();
+  const hasDigits = /\d+/.test(refTitle);
+
+  if (position === 'after') {
+    if (hasDigits) {
+      const incremented = refTitle.replace(/(\d+)(?!.*\d)/, m => parseInt(m, 10) + 1);
+      if (!existingSet.has(incremented.toLowerCase())) return incremented;
+      let sub = 1;
+      while (existingSet.has(`${refTitle}.${sub}`.toLowerCase())) sub++;
+      return `${refTitle}.${sub}`;
+    }
+    let idx = 1;
+    while (existingSet.has(`1.${idx}`)) idx++;
+    return `1.${idx}`;
+  }
+
+  // position === 'before'
+  if (hasDigits) {
+    const match = refTitle.match(/^(.*?)(\d+)([^\d]*)$/);
+    if (match) {
+      const num = parseInt(match[2], 10);
+      if (num > 1) {
+        const decremented = `${match[1]}${num - 1}${match[3]}`;
+        if (!existingSet.has(decremented.toLowerCase())) return decremented;
+      }
+    }
+    if (targetIndex > 0) {
+      const prevTitle = String(state.sections[targetIndex - 1]?.title || '').trim();
+      if (/\d+/.test(prevTitle)) {
+        let sub = 1;
+        while (existingSet.has(`${prevTitle}.${sub}`.toLowerCase())) sub++;
+        return `${prevTitle}.${sub}`;
+      }
+    }
+    let sub = 0;
+    while (existingSet.has(`${refTitle}.${sub}`.toLowerCase())) sub++;
+    return `${refTitle}.${sub}`;
+  }
+
+  let idx = 1;
+  while (existingSet.has(`0.${idx}`)) idx++;
+  return `0.${idx}`;
+}
+
+// Focus and scroll to a newly inserted card, ensuring it isn't hidden by a status filter
+function focusNewCard(newSection) {
+  if (state.filterStatus !== 'all' && state.filterStatus !== 'pending') {
+    state.filterStatus = 'all';
+    elements.filterButtons.forEach(b => {
+      b.classList.toggle('btn-primary', b.dataset.filter === 'all');
+    });
+  }
   state.activeVerseId = newSection.id;
-
   updateStats();
   renderUI();
 
@@ -497,12 +758,37 @@ window.addNewVerseCard = function() {
       setActiveCard(newSection.id);
     }
   }, 100);
+}
 
-  showToast(`➕ Added new card: Verse ${nextTitle} (${nextFilename})`, 'success');
+// Add a new verse card at the end
+window.addNewVerseCard = function () {
+  ensureJsonDataInitialized();
+  const nextTitle = getNextTitle(state.sections.map(s => s.title));
+  const newSection = createNewVerseSection(nextTitle);
+
+  state.sections.push(newSection);
+  focusNewCard(newSection);
+  showToast(`➕ Added new card: Verse ${nextTitle} (${newSection.filename})`, 'success');
+};
+
+// Insert a new verse card immediately before or after a given card
+window.insertVerseCardRelative = function (targetId, position) {
+  ensureJsonDataInitialized();
+  const targetIndex = state.sections.findIndex(s => s.id === targetId);
+  if (targetIndex === -1) return;
+
+  const targetTitle = state.sections[targetIndex].title;
+  const nextTitle = getRelativeTitle(targetIndex, position, state.sections.map(s => s.title));
+  const newSection = createNewVerseSection(nextTitle);
+
+  const insertIdx = position === 'before' ? targetIndex : targetIndex + 1;
+  state.sections.splice(insertIdx, 0, newSection);
+  focusNewCard(newSection);
+  showToast(`➕ Added card ${position} Verse ${targetTitle}: Verse ${nextTitle} (${newSection.filename})`, 'success');
 };
 
 // Edit / Rename Verse Title
-window.editVerseTitle = function(id) {
+window.editVerseTitle = function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec) return;
 
@@ -516,7 +802,7 @@ window.editVerseTitle = function(id) {
 };
 
 // Edit / Change Image Filename directly
-window.editImageFilename = async function(id) {
+window.editImageFilename = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec) return;
 
@@ -645,7 +931,7 @@ window.editImageFilename = async function(id) {
 };
 
 // Delete Card & Optional Disk Image
-window.deleteVerseCard = async function(id) {
+window.deleteVerseCard = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec) return;
 
@@ -683,13 +969,13 @@ function cleanPromptForUrl(str) {
 
   // 1. Remove all quotes, brackets, parentheses, colons, semicolons, slashes
   let clean = str.replace(/["'“”‘’]/g, ' ')
-                 .replace(/[;:()\[\]{}|<>]/g, ' ')
-                 .replace(/[\\\/]/g, ' ');
+    .replace(/[;:()\[\]{}|<>]/g, ' ')
+    .replace(/[\\\/]/g, ' ');
 
   // 2. Filter out words that trigger automated safety blocks
   clean = clean.replace(/\bwinked\b/gi, 'stirred')
-               .replace(/\bshackles\b/gi, 'bonds')
-               .replace(/\bnude\b/gi, 'sacred');
+    .replace(/\bshackles\b/gi, 'bonds')
+    .replace(/\bnude\b/gi, 'sacred');
 
   // 3. Remove consecutive spaces and trim
   clean = clean.replace(/\s+/g, ' ').trim();
@@ -713,9 +999,15 @@ function synthesizePrompt(section, chapterDesc, chapterTitle, styleKey) {
 
   let scene = '';
 
+  // 0. Bhagavad Gita Verse-Specific Scene Director
+  if (section.isGita || section.gitaVerse || isGitaFolder(state.targetFolder) || isGitaFolder(chapterTitle)) {
+    const verseObj = section.gitaVerse || (gitaVersesCache ? gitaVersesCache.get(section.title) : null);
+    scene = buildGitaVisualScene(section.title, verseObj);
+  }
+
   // 1. Aitareya Upanishad / Creation / Cosmogenesis
-  if ((meaning.includes('beginning') && (meaning.includes('self') || meaning.includes('atman'))) ||
-      passage.includes('आत्मा वा इदमेक') || meaning.includes('create the worlds') || passage.includes('लोकान्नु सृजा')) {
+  else if ((meaning.includes('beginning') && (meaning.includes('self') || meaning.includes('atman'))) ||
+    passage.includes('आत्मा वा इदमेक') || meaning.includes('create the worlds') || passage.includes('लोकान्नु सृजा')) {
     scene = 'Cosmic primordial dawn before creation. Boundless golden radiance of the Supreme Self Atman glowing within the primordial celestial void. Swirling nebulae, golden cosmic light rays expanding into the universe, serene divine aura, timeless spiritual grandeur.';
   } else if (meaning.includes('cosmic person') || meaning.includes('purusha') || passage.includes('पुरुषं समुद्धृत्य')) {
     scene = 'The divine golden Cosmic Person Purusha emerging from the primordial cosmic waters. Luminous celestial form radiating spiritual vitality, surrounded by heavenly light and stars.';
@@ -755,7 +1047,7 @@ function synthesizePrompt(section, chapterDesc, chapterTitle, styleKey) {
     scene = 'Sacred ancient Vedic scripture illustration. An ancient Indian sage and seekers in quiet spiritual meditation at a forest ashram near a sacred river, warm golden morning light, consecrated fire altar in background.';
   }
 
-  const styleDescription = styleKey === 'custom' 
+  const styleDescription = styleKey === 'custom'
     ? (elements.customStyleInput ? elements.customStyleInput.value : ART_STYLES['vedic-oil'])
     : (ART_STYLES[styleKey] || ART_STYLES['vedic-oil']);
 
@@ -835,7 +1127,7 @@ async function enrichFolderDetailsAsync() {
 
 // Update Folder Picker UI in Step 2 Destination panel
 function updateFolderPickerUI() {
-  const current = state.targetFolder || (elements.targetFolderInput ? elements.targetFolderInput.value.trim() : '') || 'katha-upanishad';
+  const current = state.targetFolder || (elements.targetFolderInput ? elements.targetFolderInput.value.trim() : '') || 'shrimad-bhagwad-gita';
   state.targetFolder = current;
   if (elements.targetFolderInput) elements.targetFolderInput.value = current;
   if (elements.targetPathDisplay) elements.targetPathDisplay.textContent = `assets/content/images/${current}/`;
@@ -999,16 +1291,16 @@ function renderDrawerFolders() {
   filtered.forEach(f => {
     const isCurrent = state.targetFolder && state.targetFolder.toLowerCase() === f.name.toLowerCase();
     const displayName = formatFolderDisplayName(f.name);
-    const uncommittedBadge = f.uncommittedCount > 0 
-      ? `<span class="drawer-uncommitted-badge" title="${f.uncommittedCount} uncommitted or modified files on disk">⚡ ${f.uncommittedCount} uncommitted</span>` 
+    const uncommittedBadge = f.uncommittedCount > 0
+      ? `<span class="drawer-uncommitted-badge" title="${f.uncommittedCount} uncommitted or modified files on disk">⚡ ${f.uncommittedCount} uncommitted</span>`
       : '';
-    const activeBadge = isCurrent 
-      ? `<span class="drawer-active-tag">✓ Current</span>` 
+    const activeBadge = isCurrent
+      ? `<span class="drawer-active-tag">✓ Current</span>`
       : '';
 
     let thumbsHtml = '';
     if (f.sampleImages && f.sampleImages.length > 0) {
-      const thumbs = f.sampleImages.map(img => 
+      const thumbs = f.sampleImages.map(img =>
         `<img src="/assets/content/images/${encodeURIComponent(f.name)}/${encodeURIComponent(img)}" class="drawer-thumb-chip" alt="${escapeHtml(img)}" loading="lazy" onerror="this.style.display='none'" />`
       ).join('');
       const moreCount = f.imageCount > f.sampleImages.length ? f.imageCount - f.sampleImages.length : 0;
@@ -1154,8 +1446,8 @@ async function checkServerStatus() {
 
       // Auto-load images from initial target folder if no JSON is active
       if (!state.jsonData) {
-        const initialFolder = elements.targetFolderInput ? elements.targetFolderInput.value.trim() : (state.existingFolders[0] || 'katha-upanishad');
-        loadSubfolderImages(initialFolder || 'katha-upanishad');
+        const initialFolder = elements.targetFolderInput ? elements.targetFolderInput.value.trim() : (state.existingFolders[0] || 'shrimad-bhagwad-gita');
+        loadSubfolderImages(initialFolder || 'shrimad-bhagwad-gita');
       }
       return true;
     }
@@ -1212,6 +1504,7 @@ function loadParsedJson(json) {
       checkExistingDiskImages();
     }
 
+    state.filterPart = 'all';
     renderUI();
     showToast(`Loaded ${state.sections.length} verses from "${json.title || 'JSON'}"`, 'success');
   } catch (err) {
@@ -1278,6 +1571,100 @@ function updateStats() {
   }
 }
 
+// Compute part groupings from sections (e.g. "1.1" -> Part 1, "2.5" -> Part 2, or "1.1.1"/"1.2.1" -> Part 1.1/1.2)
+function computePartsMap(sections) {
+  const sectionPartMap = new Map();
+  const primarySet = new Set();
+  const subParts = new Set();
+  let hasThreeLevel = false;
+
+  const parsed = sections.map(sec => {
+    if (sec.part !== undefined && sec.part !== null && String(sec.part).trim() !== '') {
+      const explicit = String(sec.part).trim();
+      primarySet.add(explicit);
+      return { sec, primary: explicit, sub: null };
+    }
+    const title = String(sec.title || '').trim();
+    const m = title.match(/^(\d+)(?:[.\-](\d+)(?:[.\-](\d+))?)?/);
+    if (m) {
+      primarySet.add(m[1]);
+      if (m[3] !== undefined) {
+        hasThreeLevel = true;
+        subParts.add(`${m[1]}.${m[2]}`);
+      }
+      return { sec, primary: m[1], sub: m[3] !== undefined ? `${m[1]}.${m[2]}` : null };
+    }
+    return { sec, primary: 'other', sub: null };
+  });
+
+  const numericPrimaries = Array.from(primarySet).filter(k => k !== 'other');
+  const useSubParts = numericPrimaries.length === 1 && hasThreeLevel && subParts.size > 1;
+
+  const counts = new Map();
+  parsed.forEach(({ sec, primary, sub }) => {
+    const key = (useSubParts && sub) ? sub : primary;
+    sectionPartMap.set(sec.id, key);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+
+  const orderedParts = Array.from(counts.entries())
+    .sort(([a], [b]) => {
+      if (a === 'other') return 1;
+      if (b === 'other') return -1;
+      return a.localeCompare(b, undefined, { numeric: true });
+    })
+    .map(([key, count]) => ({
+      key,
+      label: key === 'other' ? 'Cover / Other' : `Part ${key}`,
+      count
+    }));
+
+  return { sectionPartMap, orderedParts };
+}
+
+// Render the Parts filter bar inside the actions toolbar
+function renderPartsFilterBar() {
+  if (!elements.partsFilterBar || !elements.partsFilterPills) return;
+  const { orderedParts } = computePartsMap(state.sections);
+
+  if (state.sections.length === 0 || orderedParts.length === 0) {
+    elements.partsFilterBar.style.display = 'none';
+    elements.partsFilterPills.innerHTML = '';
+    return;
+  }
+
+  if (state.filterPart !== 'all' && !orderedParts.some(p => p.key === state.filterPart)) {
+    state.filterPart = 'all';
+  }
+
+  elements.partsFilterBar.style.display = 'flex';
+  elements.partsFilterPills.innerHTML = '';
+
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = `btn btn-sm part-filter-btn ${state.filterPart === 'all' ? 'btn-primary' : 'btn-secondary'}`;
+  allBtn.textContent = `All Parts (${state.sections.length})`;
+  allBtn.onclick = () => {
+    state.filterPart = 'all';
+    renderPartsFilterBar();
+    renderCards();
+  };
+  elements.partsFilterPills.appendChild(allBtn);
+
+  orderedParts.forEach(part => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-sm part-filter-btn ${state.filterPart === part.key ? 'btn-primary' : 'btn-secondary'}`;
+    btn.textContent = `${part.label} (${part.count})`;
+    btn.onclick = () => {
+      state.filterPart = part.key;
+      renderPartsFilterBar();
+      renderCards();
+    };
+    elements.partsFilterPills.appendChild(btn);
+  });
+}
+
 // Render Header & Grid
 function renderUI() {
   if (!state.jsonData) {
@@ -1296,6 +1683,7 @@ function renderUI() {
   elements.chapterDesc.textContent = state.jsonData.description || '';
 
   updateStats();
+  renderPartsFilterBar();
   renderCards();
 }
 
@@ -1304,7 +1692,12 @@ function renderCards() {
   const container = elements.versesGrid;
   container.innerHTML = '';
 
+  const { sectionPartMap } = computePartsMap(state.sections);
+
   const filtered = state.sections.filter(sec => {
+    if (state.filterPart !== 'all' && sectionPartMap.get(sec.id) !== state.filterPart) {
+      return false;
+    }
     if (state.filterStatus === 'all') return true;
     if (state.filterStatus === 'uncommitted') return sec.imageUrl && (sec.gitStatus === 'uncommitted' || sec.isCommitted === false);
     if (state.filterStatus === 'saved') return sec.imageUrl && (sec.status === 'saved' || sec.isCommitted === true);
@@ -1396,8 +1789,8 @@ function renderCards() {
       </div>
 
       <div class="verse-image-box" id="img-box-${sec.id}">
-        ${sec.imageUrl 
-          ? `<div class="verse-image-backdrop" style="background-image: url('${sec.imageUrl}')"></div>
+        ${sec.imageUrl
+        ? `<div class="verse-image-backdrop" style="background-image: url('${sec.imageUrl}')"></div>
              <img src="${sec.imageUrl}" alt="Illustration for ${sec.title}" loading="lazy" />
              ${isNonSquare ? `<span class="uncropped-tag" title="Natural aspect ratio ${getAspectLabel(sec.aspectRatio)}. Hover over image to view full uncropped frame.">📐 ${getAspectLabel(sec.aspectRatio)}</span>` : ''}
              ${sec.fileSize ? `<span class="size-badge" title="Lossless compressed JPEG size">💾 ${formatBytes(sec.fileSize)}</span>` : ''}
@@ -1409,7 +1802,7 @@ function renderCards() {
                <button class="overlay-btn" title="Copy Image to Clipboard" onclick="event.stopPropagation(); copyImageForVerse('${sec.id}')">📋</button>
                <button class="overlay-btn" title="Download Image" onclick="event.stopPropagation(); downloadSingleImage('${sec.id}')">⬇️</button>
              </div>`
-          : `<div class="image-placeholder">
+        : `<div class="image-placeholder">
                <span class="placeholder-icon">${sec.status === 'generating' ? '⏳' : '🖼️'}</span>
                <span>${sec.status === 'generating' ? 'Compressing artwork...' : 'No image yet'}</span>
                <div class="btn-group-inline" style="margin-top: 8px; gap: 6px;">
@@ -1423,12 +1816,12 @@ function renderCards() {
                </div>
                <span class="paste-hint">or click card & press Cmd+V</span>
              </div>`
-        }
+      }
       </div>
 
       <div class="verse-card-body">
         ${sec.passage ? `<div class="passage-box">${escapeHtml(sec.passage)}</div>` : ''}
-        ${sec.meaning ? `<div class="meaning-box"><strong>अर्थ:</strong> ${escapeHtml(sec.meaning)}</div>` : ''}
+        ${sec.meaning ? `<div class="meaning-box"><strong>${/[\u0900-\u097F]/.test(sec.meaning) ? 'अर्थ:' : '📖 Meaning:'}</strong> ${escapeHtml(sec.meaning)}</div>` : ''}
 
         <div class="prompt-accordion">
           <div class="prompt-header">
@@ -1477,6 +1870,15 @@ function renderCards() {
           </label>
         </div>
       </div>
+
+      <div class="card-insert-bar">
+        <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); insertVerseCardRelative('${sec.id}', 'before')" title="Insert a new image card before Verse ${sec.title}">
+          ⬅️ + Add Before
+        </button>
+        <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); insertVerseCardRelative('${sec.id}', 'after')" title="Insert a new image card after Verse ${sec.title}">
+          + Add After ➡️
+        </button>
+      </div>
     `;
 
     container.appendChild(card);
@@ -1502,13 +1904,13 @@ function escapeHtml(str) {
 }
 
 // Update Prompt for Verse
-window.updatePromptForVerse = function(id, newPrompt) {
+window.updatePromptForVerse = function (id, newPrompt) {
   const sec = state.sections.find(s => s.id === id);
   if (sec) sec.prompt = newPrompt;
 };
 
 // Reset / Re-synthesize Prompt
-window.regeneratePromptForVerse = function(id) {
+window.regeneratePromptForVerse = function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (sec && state.jsonData) {
     sec.prompt = synthesizePrompt(sec, state.jsonData.description || '', state.jsonData.title || '', state.selectedStyle);
@@ -1519,7 +1921,7 @@ window.regeneratePromptForVerse = function(id) {
 };
 
 // Copy Prompt to Clipboard
-window.copyPromptForVerse = async function(id) {
+window.copyPromptForVerse = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   const textarea = document.getElementById(`prompt-input-${id}`);
   const promptText = textarea ? textarea.value.trim() : (sec ? sec.prompt : '');
@@ -1561,7 +1963,7 @@ window.copyPromptForVerse = async function(id) {
 };
 
 // Open Gemini in a new tab with prompt
-window.openGeminiWithPrompt = async function(id) {
+window.openGeminiWithPrompt = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   const textarea = document.getElementById(`prompt-input-${id}`);
   const promptText = textarea ? textarea.value.trim() : (sec ? sec.prompt : '');
@@ -1693,7 +2095,7 @@ async function handleImageImport(id, fileOrBlob, sourceLabel = 'imported') {
 }
 
 // Copy Image to Clipboard (PNG blob format supported by OS clipboard)
-window.copyImageForVerse = async function(id) {
+window.copyImageForVerse = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec || !sec.imageUrl) {
     showToast('No image to copy.', 'error');
@@ -1738,7 +2140,7 @@ window.copyImageForVerse = async function(id) {
 };
 
 // Paste Image from Clipboard into Verse Card
-window.pasteImageForVerse = async function(id) {
+window.pasteImageForVerse = async function (id) {
   setActiveCard(id);
   const sec = state.sections.find(s => s.id === id);
   if (!sec) return;
@@ -1764,7 +2166,7 @@ window.pasteImageForVerse = async function(id) {
 };
 
 // Generate Single Image
-window.generateImageForVerse = async function(id) {
+window.generateImageForVerse = async function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec) return;
 
@@ -2006,7 +2408,7 @@ async function generateOpenAIImage(prompt) {
 }
 
 // Handle Custom Image Upload on Card with Lossless Compression
-window.handleCustomImageUpload = async function(id, event) {
+window.handleCustomImageUpload = async function (id, event) {
   const file = event.target.files[0];
   if (!file) return;
   await handleImageImport(id, file, 'uploaded & compressed');
@@ -2014,7 +2416,7 @@ window.handleCustomImageUpload = async function(id, event) {
 };
 
 // Save Single Image to Local Repository
-window.saveImageToDisk = async function(id, showToastMsg = true) {
+window.saveImageToDisk = async function (id, showToastMsg = true) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec || !sec.imageUrl) return;
 
@@ -2053,7 +2455,7 @@ window.saveImageToDisk = async function(id, showToastMsg = true) {
 };
 
 // Download Single Image File
-window.downloadSingleImage = function(id) {
+window.downloadSingleImage = function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec || !sec.imageUrl) return;
 
@@ -2066,7 +2468,7 @@ window.downloadSingleImage = function(id) {
 };
 
 // Preview Modal
-window.openPreviewModal = function(id) {
+window.openPreviewModal = function (id) {
   const sec = state.sections.find(s => s.id === id);
   if (!sec || !sec.imageUrl) return;
 
@@ -2562,7 +2964,7 @@ const cropState = {
 };
 
 // Open Interactive Crop Modal for a Verse
-window.openCropModal = function(id) {
+window.openCropModal = function (id) {
   setActiveCard(id);
   const sec = state.sections.find(s => s.id === id);
   if (!sec || !sec.imageUrl) {
