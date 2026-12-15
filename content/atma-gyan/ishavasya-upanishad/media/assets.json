@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-15T15:40:45.247Z",
+  "updatedAt": "2026-12-15T15:41:25.678Z",
   "files": {
     "1-1.webp": {
       "sha256": "9e227e67d454205ba5cc393db557559097b18b607b584db1eab88a4cbf1c33a3",
@@ -11,6 +11,31 @@
       "sha256": "b84070ccf7e0198f3a0bc1f03799cb7c1dc31a063b3acc4e059be46ab16fc6af",
       "size": 145438,
       "updatedAt": "2026-12-15T15:40:45.247Z"
+    },
+    "1-11.webp": {
+      "sha256": "0f9f15bd0561f5fdaf87091ac49f564f09d7c9f3ba3ad6250978c8ea54c5dc02",
+      "size": 75914,
+      "updatedAt": "2026-12-15T15:41:25.678Z"
+    },
+    "1-15.webp": {
+      "sha256": "956b4a2ccc49f3b2d0387bbf2bd70fdc9df3f59d5ee1d4db7ee9ff04c1e8cc4b",
+      "size": 98692,
+      "updatedAt": "2026-12-15T15:41:25.678Z"
+    },
+    "1-18.webp": {
+      "sha256": "afbb55821ca2bce1594e38fadc5a50e535c99701f3630111feb809da6edfe148",
+      "size": 86290,
+      "updatedAt": "2026-12-15T15:41:25.678Z"
+    },
+    "1.webp": {
+      "sha256": "35c7059486ef79a43969c2702689311f46ca92c2321fa243764f86e24c8dcc29",
+      "size": 188170,
+      "updatedAt": "2026-12-15T15:41:25.678Z"
+    },
+    "bookCover.webp": {
+      "sha256": "9d0e14abf38735ce6d35cd4bf5beb42f28679e5526154fc9dae38e56b7540282",
+      "size": 306486,
+      "updatedAt": "2026-12-15T15:41:25.678Z"
     }
   }
 }
