@@ -1,0 +1,196 @@
+{
+  "v": 1,
+  "updatedAt": "2026-12-17T18:00:59.052Z",
+  "files": {
+    "1-3.webp": {
+      "sha256": "17f1b3ed841c2e79e99f6fc681100250024afd06a2638174a05109c35a4d2a50",
+      "size": 81402,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-4.webp": {
+      "sha256": "049a06e775868d52b49a3a7c67c8b95d5a476b64d08012d317bda1f4923af5e7",
+      "size": 93062,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-6.webp": {
+      "sha256": "9c7fe88a432a3ffcaa04a6d0f4750b5bf9b4d0a5eb6ce49158586e7ef8f47224",
+      "size": 104738,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-9.webp": {
+      "sha256": "d506a7c2dfcf72d491a4687301d5ca086aff7d4654883d2faef22cd65fc2d7b9",
+      "size": 96186,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-15.webp": {
+      "sha256": "bfe47a6090aac847126e5b3d5ae9b2bbf23de318538fffd3d9c9d28489bbb4f4",
+      "size": 104646,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-16.webp": {
+      "sha256": "e460d479c1ccf5f8ad3c0c455ff6a8292d0af599c14bb12971570eea18a4df33",
+      "size": 152724,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-20.webp": {
+      "sha256": "f14edf5fb8928faf4cff7a27d0b3859620d531c3d55a9e057920d998410025ac",
+      "size": 97230,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1-24.webp": {
+      "sha256": "39e189f7e3b0fba753d6053b01d55f692270c3e57922c71eb76d889aff768344",
+      "size": 198476,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "1.webp": {
+      "sha256": "2e92ba7c8e13fddea1a2349a03ab78d7a8c3ce35bcbee669a438e8e41970f7bd",
+      "size": 76516,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-3.webp": {
+      "sha256": "7b629314ba446391a944e5ee8168174b94e9d129c2759f80cd2c1489eedd2370",
+      "size": 87518,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-5.webp": {
+      "sha256": "58c01698a831e7d487e7fa33cd84e2b976003e772e4f7b261a8b410a05550969",
+      "size": 101538,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-12.webp": {
+      "sha256": "bca3f7d4a89f3d1e4d2f095900a90ceb0dde9e97f1cbc31ad535d3e3a7a38691",
+      "size": 129866,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-18.webp": {
+      "sha256": "eb3e7aa73b66e6ad35f85965c5fdd3ef74264d8194fc042c37799db77b359512",
+      "size": 55638,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-20.webp": {
+      "sha256": "0bb18f94e4c194443edfb11a62e288ea815d8fb8d62e0eeba2292a91ffdbcd51",
+      "size": 129758,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2-21.webp": {
+      "sha256": "71788d7825a7e1231b8cd973dc77b00f1c0f600c8bb149583fc898f60cf9453a",
+      "size": 87522,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "2.webp": {
+      "sha256": "83d51068b9c8a58a910beb76484ce5d8ba617bfd0c92eb69d34025f3cb979719",
+      "size": 118000,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "3-1.webp": {
+      "sha256": "252fa0fb547a030bbc6d1aa5ed30fb639bf6bde30595cd6554c113ccffd60844",
+      "size": 105736,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "3-2.webp": {
+      "sha256": "8dccc1c16116ea5bf601209c7f7660fe1bf1b9c2a9957e05a99e58aaeabf9ba8",
+      "size": 142822,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "3-5.webp": {
+      "sha256": "22c0953d5f8338515a45922ae78072417f60c1cfdbcb6a2d58ff2e32f00d79d7",
+      "size": 124932,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "3-14.webp": {
+      "sha256": "3771cbbf8a197a10b8ce95fb100b44a33a5d9be92674c3c9357fa2936469625e",
+      "size": 73182,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "3.webp": {
+      "sha256": "14b5c37ec2674900eda522f395ea9d0647ca0854f3f8d05933d676793b2cf317",
+      "size": 183830,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "4-8.webp": {
+      "sha256": "36278bc8c4cc48db39807e60387b6d0e54bac1394a3f70ff1fadbb238004ec07",
+      "size": 76746,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "4-13.webp": {
+      "sha256": "072fe95ebd20e056bf6401d0a27c0b93c6c306776aab8a16815a2787aa364903",
+      "size": 38814,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "4-14.webp": {
+      "sha256": "b399f7147c8e3705c93896207900edecb5573dc82c6551ac5d6c9a4ba3abb5c1",
+      "size": 156796,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "4-15.webp": {
+      "sha256": "48717a447d2a66683ae4ffbbbb09f77a9b49652d53f9f68077290eff28b633e9",
+      "size": 96158,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "4.webp": {
+      "sha256": "c0ab57f0b630d6b3f35d430db5f633792784d1f345ccd3839f5899208d513ae4",
+      "size": 158470,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "5-8.webp": {
+      "sha256": "0e2ae2a479a73dc342a7b8111ff09c21678270a3a69b36a92c3de440de99ed89",
+      "size": 80722,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "5-9.webp": {
+      "sha256": "50555fddc353df79fe302f07d224dce63d808c9bda56a349afbfa8ec34924064",
+      "size": 93364,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "5-11.webp": {
+      "sha256": "db88cdf08fbed7d26ec852198291be2cffba853a88b7985e9d2e1b759f1b35b5",
+      "size": 122544,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "5-15.webp": {
+      "sha256": "2b5e4fe9e21dc817898eb27c31155722f9148d55c22e569514aa95440d645dda",
+      "size": 23654,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "5.webp": {
+      "sha256": "9960b9435c58dc1d1274bbff9bf4934e734ae43d64cf44a85e7b4f8772fd9633",
+      "size": 154600,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6-3.webp": {
+      "sha256": "e64f9fecea441e96bad65707d28ea46029c95bcb26b13ab4ea1fdc884528b511",
+      "size": 127384,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6-5.webp": {
+      "sha256": "329dfa09412e422cbdcaf8fd2f7738e1bc5a9b804aa96fde598cdbb84c9dbe83",
+      "size": 90540,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6-15.webp": {
+      "sha256": "9608df6d8e128c32a292d906c5a7ff879ff1767c87ad1c3835071c1118933366",
+      "size": 109294,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6-17.webp": {
+      "sha256": "66ea782c5f9116c4c10e1b79b0da7fd017143f5b02024e696e9b02898625a7df",
+      "size": 100512,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6-18.webp": {
+      "sha256": "bec252960faca3593d94cd48db120ab0a5da2a0fd8e6fe12c5bfcaf33163cb6c",
+      "size": 143702,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "6.webp": {
+      "sha256": "61530e5ed431ddcb2891e8abd58a4044813b964e84571a7fdd555237c4441028",
+      "size": 146198,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    },
+    "bookCover.webp": {
+      "sha256": "fb588c8faa94dc984b30401c034a7a8c09b6bb7779ef394310e5c000998ae854",
+      "size": 274074,
+      "updatedAt": "2026-12-17T18:00:59.052Z"
+    }
+  }
+}
