@@ -1,0 +1,32 @@
+{
+  "domain": "atma-gyan",
+  "version": "1.0.0",
+  "locale": "hi",
+  "repoType": "github",
+  "baseUrl": "https://raw.githubusercontent.com/vishalmanchanda/vishalmanchanda.github.io/master/content/atma-gyan",
+  "defaultCommentaryAuthor": "",
+  "packages": [
+    {
+      "id": "ashtavakra-gita",
+      "title": "अष्टावक्र गीता",
+      "description": "अष्टावक्र गीता के सभी 20 प्रकरण (298 श्लोक) — महर्षि अष्टावक्र और राजा जनक के बीच अद्वैत वेदांत का प्रसिद्ध संवाद। इसमें मूल संस्कृत श्लोक (देवनागरी), उच्चारण संकेत (IAST), वक्ता परिचय, सरल और आसानी से समझ में आने वाला हिंदी भावार्थ, सार मानचित्र, तुलनात्मक तालिकाएँ और अभ्यास प्रश्न शामिल हैं।",
+      "status": "published",
+      "type": "book",
+      "language": "hi",
+      "categoryKey": "atma-gyan",
+      "coverImage": "https://vishalmanchanda.github.io/content/atma-gyan/ashtavakra-gita/media/1.webp",
+      "defaultCommentaryAuthor": "",
+      "bundleUrl": "https://raw.githubusercontent.com/vishalmanchanda/vishalmanchanda.github.io/master/content/atma-gyan/ashtavakra-gita/bundle_hi.zip",
+      "bundleVersion": "1.0.1",
+      "bundleChecksum": "sha256:891d3ffc217db8b20b5ff872c9df7de0f6fe6b083d1709855291ed7981449e03",
+      "mediaBaseUrl": "https://raw.githubusercontent.com/vishalmanchanda/vishalmanchanda.github.io/master/content/atma-gyan/ashtavakra-gita/media",
+      "mediaIndexTemplate": "https://raw.githubusercontent.com/vishalmanchanda/vishalmanchanda.github.io/master/content/atma-gyan/ashtavakra-gita/media/{partId}.json",
+      "mediaParts": [
+        1
+      ],
+      "mediaUpdatedAt": "2026-12-19T18:15:50.028Z",
+      "updatedAt": "2026-12-19T18:15:50.028Z"
+    }
+  ],
+  "updatedAt": "2026-12-19T18:15:50.028Z"
+}
