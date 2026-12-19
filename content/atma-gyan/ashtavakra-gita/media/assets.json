@@ -1,11 +1,16 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-19T18:10:47.004Z",
+  "updatedAt": "2026-12-19T18:15:28.295Z",
   "files": {
     "1.webp": {
       "sha256": "9d733969fff31c3bda37f07f677e33f0db49030d8b27db68988bed5bdfd03892",
       "size": 133842,
       "updatedAt": "2026-12-19T18:10:47.004Z"
+    },
+    "1-1.webp": {
+      "sha256": "9d733969fff31c3bda37f07f677e33f0db49030d8b27db68988bed5bdfd03892",
+      "size": 133842,
+      "updatedAt": "2026-12-19T18:15:28.295Z"
     }
   }
 }
