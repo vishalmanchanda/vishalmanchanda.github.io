@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "updatedAt": "2026-12-20T13:38:21.736Z",
+  "files": {
+    "bookCover.webp": {
+      "sha256": "3814a512b2d5c7a5c86c92a3c61e4ac0b090ebade5a6b9d6ffe09b383812b48c",
+      "size": 76816,
+      "w": 575,
+      "h": 1024,
+      "c": "#aa825a",
+      "updatedAt": "2026-12-20T13:38:21.736Z"
+    }
+  }
+}
