@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-19T18:15:28.295Z",
+  "updatedAt": "2026-12-20T13:09:08.091Z",
   "files": {
     "1.webp": {
       "sha256": "9d733969fff31c3bda37f07f677e33f0db49030d8b27db68988bed5bdfd03892",
@@ -11,6 +11,14 @@
       "sha256": "9d733969fff31c3bda37f07f677e33f0db49030d8b27db68988bed5bdfd03892",
       "size": 133842,
       "updatedAt": "2026-12-19T18:15:28.295Z"
+    },
+    "bookCover.webp": {
+      "sha256": "021798db4cb885f1ea7e452755092aab349b82f87ee6fb984fdf6487a47fd371",
+      "size": 227272,
+      "w": 756,
+      "h": 1344,
+      "c": "#735e3a",
+      "updatedAt": "2026-12-20T13:09:08.091Z"
     }
   }
 }
