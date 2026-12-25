@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-25T12:51:11.860Z",
+  "updatedAt": "2026-12-25T13:33:46.075Z",
   "files": {
     "1.webp": {
       "sha256": "c9bf84ad495dee86d57501792116e432419f22e642584cba9681ebdc27a1d9cf",
@@ -91,12 +91,12 @@
       "updatedAt": "2026-12-25T12:40:46.138Z"
     },
     "12.webp": {
-      "sha256": "9780481ff7294568207d94f1496ea7b2580cfea39aacb69d7ac4a8d9e8b36713",
-      "size": 154792,
+      "sha256": "48859e6dfde134baa6ccbe55ed05ed5c504c1f0d2a66aac7770c4cf23326d5d7",
+      "size": 133632,
       "w": 756,
       "h": 1344,
-      "c": "#675141",
-      "updatedAt": "2026-12-25T12:51:11.860Z"
+      "c": "#524644",
+      "updatedAt": "2026-12-25T13:33:46.075Z"
     },
     "13.webp": {
       "sha256": "3ad2e749a113c5bb991daa15f15cf8868c7437221aaee0be8132cddc6eeaabcc",
